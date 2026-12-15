@@ -132,7 +132,7 @@ section{padding:96px 0 40px;scroll-margin-top:60px}
 
 /* ---------- interactive bench layout ---------- */
 .bench{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0;border:1.5px solid var(--ink);background:var(--sheet)}
-.bench-fig{padding:18px 18px 10px;border-right:1.5px solid var(--ink)}
+.bench-fig{padding:18px 18px 10px;border-right:1.5px solid var(--ink);display:flex;flex-direction:column;justify-content:center}
 .bench-fig svg{width:100%;height:auto;display:block;touch-action:none}
 .bench-panel{padding:22px 24px;display:flex;flex-direction:column;gap:18px}
 .bench-panel h3{font-weight:700;font-variation-settings:var(--wide);font-size:18px}
@@ -338,7 +338,7 @@ footer{padding:80px 0 0}
     <div class="sec-head"><h2 id="h-waam">WAAM layer builder</h2><p>Build a 10-layer steel wall and watch the heat build up layer by layer.</p></div>
     <div class="bench">
       <div class="bench-fig">
-        <svg id="wall" viewBox="0 0 680 480" role="img" aria-label="Side view of a wire arc additive manufacturing wall being built on a steel plate, coloured by temperature."></svg>
+        <svg id="wall" viewBox="0 0 790 450" role="img" aria-label="Side view along the length of a wire arc additive manufacturing wall. A torch travels along it depositing one layer at a time, and the wall is coloured by temperature."></svg>
       </div>
       <div class="bench-panel">
         <div>
@@ -631,142 +631,164 @@ function drawGear(g,N,m,opt){
     60:{ip:[300,369.0,429.3,483.6,532.3,576.2,615.7,651.0,681.8,708.0],rd:[.53,.68,.71,.73,.77,.86,.91,.96,1.00,1.03],t85:[1.33,2.41,4.12,6.53,9.77,13.79,18.65,24.01,29.65,35.10]},
     120:{ip:[300,363.8,418.7,465.0,503.1,533.5,557.1,575.1,588.5,598.5],rd:[.53,.68,.71,.73,.74,.78,.83,.86,.87,.88],t85:[1.33,2.36,3.98,6.19,8.93,12.08,15.32,18.56,21.60,24.15]}
   };
-  // Simplified 1D model, tuned to the 2D results
-  const rho=7700,cp=701.3,k=33,w=6e-3,dz=1e-3,NPL=2,Ep=101997;
+  // Simplified 1D model of one cross-section, tuned to the 2D results.
+  // Every cross-section along the wall follows the same history, shifted by x / v (the torch reaches it later).
+  const rho=7700,cp=701.3,k=33,w=6e-3,dz=1e-3,NPL=2,NL=10,NN=NL*NPL,Ep=101997;
   const hs=48.32,Gs=25.05,Cs=rho*cp*(60e-3*10e-3)*0.5305,hsub=6.938,As=0.12;
   const Cn=rho*cp*w*dz,Gn=k*w/dz,DT=0.05,TCOOL=300;
-  const SHOW=3.2; // seconds on screen per layer
-  let til=60,T=[],Ts=300,layer=0,tl=0,tsim=0,running=false,done=false,raf=null,last=0,cooling=0;
+  const LEN=60,V=8,PASS=LEN/V;      // mm, mm/s, s per pass
+  const SNAP=0.25;                  // s between stored snapshots
+  function simulate(til){
+    const tEnd=(NL-1)*til+PASS+TCOOL+1, n=Math.ceil(tEnd/SNAP)+1;
+    const snap=new Float32Array(n*NN).fill(NaN), sub=new Float32Array(n);
+    const T=new Float64Array(NN);let act=0,Ts=300,t=0,si=0,lay=0;
+    const every=Math.round(SNAP/DT);let c=0;
+    while(si<n){
+      if(lay<NL&&t>=lay*til-1e-9){ // deposit layer
+        if(lay>0){T[act-2]+=Ep/2/Cn*.5;T[act-1]+=Ep/2/Cn*.5;}
+        for(let j=0;j<NPL;j++)T[act++]=1900;lay++;
+      }
+      if(c%every===0){for(let i=0;i<act;i++)snap[si*NN+i]=T[i];sub[si]=Ts;si++;}
+      c++;
+      const q=new Float64Array(act);
+      for(let i=0;i<act-1;i++){const d=Gn*(T[i+1]-T[i]);q[i]+=d;q[i+1]-=d;}
+      const qb=act?Gs*(Ts-T[0]):0;if(act)q[0]+=qb;
+      for(let i=0;i<act;i++)q[i]-=hs*2*dz*(T[i]-300);
+      if(act)q[act-1]-=hs*w*(T[act-1]-300);
+      for(let i=0;i<act;i++)T[i]+=q[i]*DT/Cn;
+      Ts+=(-qb-hsub*As*(Ts-300))*DT/Cs;t+=DT;
+    }
+    return{snap,sub,n,tEnd};
+  }
+  const cache={};const sim=t=>cache[t]||(cache[t]=simulate(t));
 
   // ----- drawing -----
-  const X0=330,BW=84,LH=29,BASE=422,SUBW=560;  // wall centred at X0
+  const X0=70,PX=9,WL=LEN*PX,LH=17,BASE=360,NC=30,CW=WL/NC;
   const defs=el('defs',{},svg);
-  const g=el('linearGradient',{id:'heat',x1:0,y1:1,x2:0,y2:0},defs);
   const CM=[[0,[59,74,90]],[.094,[91,42,134]],[.219,[181,49,58]],[.375,[229,118,43]],[.625,[247,201,72]],[1,[255,246,213]]];
-  CM.forEach(c=>el('stop',{offset:c[0],'stop-color':`rgb(${c[1].join(',')})`},g));
-  const col=Tk=>{let t=(Tk-300)/1600;t=Math.max(0,Math.min(1,t));for(let i=1;i<CM.length;i++)if(t<=CM[i][0]){const a=CM[i-1],b=CM[i],u=(t-a[0])/(b[0]-a[0]);return`rgb(${a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*u)).join(',')})`;}return'rgb(255,250,225)';};
-  const heatPos=v=>(v-300)/1600;
+  const col=Tk=>{let t=(Tk-300)/1600;t=Math.max(0,Math.min(1,t));for(let i=1;i<CM.length;i++)if(t<=CM[i][0]){const a=CM[i-1],b=CM[i],u=(t-a[0])/(b[0]-a[0]);return`rgb(${a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*u)).join(',')})`;}return'rgb(255,246,213)';};
+  const heat=el('linearGradient',{id:'heat',x1:0,y1:1,x2:0,y2:0},defs);
+  CM.forEach(c=>el('stop',{offset:c[0],'stop-color':`rgb(${c[1].join(',')})`},heat));
   const glow=el('radialGradient',{id:'arcglow'},defs);
-  el('stop',{offset:0,'stop-color':'#fff','stop-opacity':1},glow);el('stop',{offset:.35,'stop-color':'#9fc2ff','stop-opacity':.8},glow);el('stop',{offset:1,'stop-color':'#2340B8','stop-opacity':0},glow);
-  // substrate
-  const sub=el('rect',{x:X0-SUBW/2,y:BASE,width:SUBW,height:44,stroke:'#16202A','stroke-width':1.6},svg);
-  // table under the plate
-  el('line',{x1:X0-SUBW/2-20,y1:BASE+45,x2:X0+SUBW/2+20,y2:BASE+45,stroke:'#16202A','stroke-width':2},svg);
-  // layer outlines (ghost) and node rects
-  const ghost=el('g',{},svg),cells=el('g',{},svg);
-  const nodes=[];
-  for(let n=0;n<10;n++){
-    el('rect',{x:X0-BW/2,y:BASE-(n+1)*LH,width:BW,height:LH,fill:'none',stroke:'#8C97A2','stroke-width':1,'stroke-dasharray':'4 4'},ghost);
-    for(let j=0;j<NPL;j++){
-      const r=el('rect',{x:X0-BW/2,y:BASE-n*LH-(j+1)*LH/NPL,width:BW,height:LH/NPL+.4,style:'display:none'},cells);nodes.push(r);
-    }
-  }
-  const outline=el('rect',{x:X0-BW/2,y:BASE,width:BW,height:0,fill:'none',stroke:'#16202A','stroke-width':1.6},svg);
-  // layer numbers
-  const lab=el('g',{'font-family':'Archivo, sans-serif','font-size':12,fill:'#56616D'},svg);
-  for(let n=0;n<10;n++){const t=el('text',{x:X0-BW/2-12,y:BASE-n*LH-LH/2+4,'text-anchor':'end'},lab);t.textContent=n+1;}
-  // height dimension
-  el('line',{x1:X0+BW/2+28,y1:BASE,x2:X0+BW/2+28,y2:BASE-10*LH,stroke:'#16202A','stroke-width':1,'marker-start':'url(#wa)','marker-end':'url(#wa)'},svg);
+  el('stop',{offset:0,'stop-color':'#fff','stop-opacity':1},glow);el('stop',{offset:.3,'stop-color':'#bcd3ff','stop-opacity':.9},glow);el('stop',{offset:1,'stop-color':'#2340B8','stop-opacity':0},glow);
   const mk=el('marker',{id:'wa',viewBox:'0 0 10 10',refX:5,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);el('path',{d:'M0 0L10 5L0 10z',fill:'#16202A'},mk);
-  const hd=el('text',{x:X0+BW/2+38,y:BASE-5*LH+4,'font-family':'Archivo, sans-serif','font-size':13,fill:'#16202A'},svg);hd.textContent='20 mm';
-  // torch
+  // plate, split in columns so it can warm up locally
+  const PL=36,subCells=[];
+  const subG=el('g',{},svg);
+  el('rect',{x:X0-40,y:BASE,width:40,height:PL,fill:'#3B4A5A'},subG);el('rect',{x:X0+WL,y:BASE,width:40,height:PL,fill:'#3B4A5A'},subG);
+  for(let c=0;c<NC;c++)subCells.push(el('rect',{x:X0+c*CW,y:BASE,width:CW+.5,height:PL},subG));
+  el('rect',{x:X0-40,y:BASE,width:WL+80,height:PL,fill:'none',stroke:'#16202A','stroke-width':1.6},svg);
+  el('line',{x1:X0-60,y1:BASE+PL+1,x2:X0+WL+60,y2:BASE+PL+1,stroke:'#16202A','stroke-width':2},svg);
+  const ghost=el('g',{},svg),cellG=el('g',{},svg),cells=[];
+  for(let n=0;n<NL;n++)el('rect',{x:X0,y:BASE-(n+1)*LH,width:WL,height:LH,fill:'none',stroke:'#8C97A2','stroke-width':1,'stroke-dasharray':'4 4'},ghost);
+  for(let j=0;j<NN;j++){const row=[];for(let c=0;c<NC;c++){row.push(el('rect',{x:X0+c*CW,y:BASE-(j+1)*LH/NPL,width:CW+.5,height:LH/NPL+.5,style:'display:none'},cellG));}cells.push(row);}
+  const lines=el('g',{stroke:'rgba(22,32,42,.35)','stroke-width':.8},svg);const layLines=[];
+  for(let n=1;n<NL;n++)layLines.push(el('line',{x1:X0,x2:X0,y1:BASE-n*LH,y2:BASE-n*LH},lines));
+  const outline=el('path',{fill:'none',stroke:'#16202A','stroke-width':1.6,'stroke-linejoin':'round'},svg);
+  const lab=el('g',{'font-family':'Archivo, sans-serif','font-size':12,fill:'#56616D'},svg);
+  for(let n=0;n<NL;n++){const t=el('text',{x:X0-8,y:BASE-n*LH-LH/2+4,'text-anchor':'end'},lab);t.textContent=n+1;}
+  const ll=el('text',{x:X0-8,y:BASE-NL*LH-10,'text-anchor':'end'},lab);ll.textContent='Layer';
+  el('line',{x1:X0,y1:BASE+PL+22,x2:X0+WL,y2:BASE+PL+22,stroke:'#16202A','stroke-width':1,'marker-start':'url(#wa)','marker-end':'url(#wa)'},svg);
+  const dl=el('text',{x:X0+WL/2,y:BASE+PL+40,'text-anchor':'middle','font-family':'Archivo, sans-serif','font-size':13,fill:'#16202A'},svg);dl.textContent='60 mm of wall shown; the torch travels at 8 mm/s';
+  el('line',{x1:X0+WL+22,y1:BASE,x2:X0+WL+22,y2:BASE-NL*LH,stroke:'#16202A','stroke-width':1,'marker-start':'url(#wa)','marker-end':'url(#wa)'},svg);
+  const hl=el('text',{x:X0+WL+30,y:BASE-NL*LH/2+4,'font-family':'Archivo, sans-serif','font-size':13,fill:'#16202A'},svg);hl.textContent='20 mm';
   const torch=el('g',{},svg);
-  const arc=el('circle',{cx:0,cy:0,r:30,fill:'url(#arcglow)',opacity:0},torch);
-  el('path',{d:'M-18 -92 H18 V-40 L9 -12 H-9 L-18 -40 Z',fill:'#B9C2CA',stroke:'#16202A','stroke-width':1.6},torch);
-  el('rect',{x:-6,y:-12,width:12,height:6,fill:'#8C97A2',stroke:'#16202A','stroke-width':1.2},torch);
-  const wire=el('line',{x1:0,y1:-6,x2:0,y2:-2,stroke:'#C2410C','stroke-width':2},torch);
-  el('path',{d:'M-10 -92 V-118 M10 -92 V-118',stroke:'#16202A','stroke-width':1.6},torch);
-  const tlab=el('text',{x:26,y:-60,'font-family':'Archivo, sans-serif','font-size':13,fill:'#16202A'},torch);tlab.textContent='Torch';
-  // clock and scale
-  const clock=el('text',{x:24,y:30,'font-family':'Archivo, sans-serif','font-size':15,fill:'#16202A','font-weight':600},svg);
-  const scaleX=640;
-  el('rect',{x:scaleX,y:150,width:14,height:260,fill:'url(#heat)',stroke:'#16202A','stroke-width':1},svg);
-  const sl=el('g',{'font-family':'Archivo, sans-serif','font-size':12,fill:'#56616D'},svg);
-  [[300,'300 K'],[500,'500 K'],[700,'700 K'],[900,'900 K'],[1300,'1300 K'],[1712,'1712 K, melts'],[1900,'1900 K']].forEach(([v,t])=>{const y=410-heatPos(v)*260;el('line',{x1:scaleX-4,y1:y,x2:scaleX,y2:y,stroke:'#16202A'},sl);const tx=el('text',{x:scaleX-8,y:y+4,'text-anchor':'end'},sl);tx.textContent=t;});
+  const arc=el('ellipse',{cx:0,cy:0,rx:26,ry:16,fill:'url(#arcglow)',opacity:0},torch);
+  el('path',{d:'M-15 -96 H15 V-44 L8 -16 H-8 L-15 -44 Z',fill:'#B9C2CA',stroke:'#16202A','stroke-width':1.6},torch);
+  el('rect',{x:-5,y:-16,width:10,height:6,fill:'#8C97A2',stroke:'#16202A','stroke-width':1.2},torch);
+  const wire=el('line',{x1:0,y1:-10,x2:0,y2:-3,stroke:'#C2410C','stroke-width':2},torch);
+  el('path',{d:'M-8 -96 V-120 M8 -96 V-120',stroke:'#16202A','stroke-width':1.6},torch);
+  const dirA=el('path',{d:'M22 -70 h22 m-7 -6 l7 6 l-7 6',fill:'none',stroke:'#2340B8','stroke-width':2},torch);
+  const clock=el('text',{x:X0,y:28,'font-family':'Archivo, sans-serif','font-size':15,fill:'#16202A','font-weight':600},svg);
+  const phase=el('text',{x:X0+110,y:28,'font-family':'Archivo, sans-serif','font-size':14,fill:'#56616D'},svg);
+  const SX=X0+WL+90,SY0=150,SH=230;
+  el('rect',{x:SX,y:SY0,width:12,height:SH,fill:'url(#heat)',stroke:'#16202A','stroke-width':1},svg);
+  const sl=el('g',{'font-family':'Archivo, sans-serif','font-size':11,fill:'#56616D'},svg);
+  [[300,'300 K'],[500,'500'],[700,'700'],[900,'900'],[1300,'1300'],[1712,'1712 melts'],[1900,'1900']].forEach(([v,t])=>{const y=SY0+SH-(v-300)/1600*SH;el('line',{x1:SX+12,y1:y,x2:SX+16,y2:y,stroke:'#16202A'},sl);const tx=el('text',{x:SX+19,y:y+4},sl);tx.textContent=t;});
 
   // ----- interpass chart -----
   const ch=document.getElementById('ichart');
-  const CX=44,CY=140,CW=226,CH=118,tx=n=>CX+(n-1)*CW/9,ty=v=>CY-(v-300)/(900-300)*CH;
+  const CX=44,CY=140,CWd=226,CH=118,tx=n=>CX+(n-1)*CWd/9,ty=v=>CY-(v-300)/(900-300)*CH;
   const cg=el('g',{'font-family':'Archivo, sans-serif','font-size':11,fill:'#56616D'},ch);
-  [300,500,700,900].forEach(v=>{el('line',{x1:CX,y1:ty(v),x2:CX+CW,y2:ty(v),stroke:'rgba(22,32,42,.15)'},cg);const t=el('text',{x:CX-6,y:ty(v)+4,'text-anchor':'end'},cg);t.textContent=v;});
+  [300,500,700,900].forEach(v=>{el('line',{x1:CX,y1:ty(v),x2:CX+CWd,y2:ty(v),stroke:'rgba(22,32,42,.15)'},cg);const t=el('text',{x:CX-6,y:ty(v)+4,'text-anchor':'end'},cg);t.textContent=v;});
   [1,5,10].forEach(n=>{const t=el('text',{x:tx(n),y:CY+16,'text-anchor':n===1?'start':n===10?'end':'middle'},cg);t.textContent='Layer '+n;});
   const yl=el('text',{x:CX,y:12},cg);yl.textContent='Interpass temperature, K';
-  const lines={};
-  [30,60,120].forEach(d=>{lines[d]=el('polyline',{fill:'none','stroke-width':1.4},ch);
-    const p=DATA[d].ip.map((v,i)=>`${tx(i+1)},${ty(v)}`).join(' ');lines[d].setAttribute('points',p);
-    const lt=el('text',{x:CX+CW+4,y:ty(DATA[d].ip[9])+4,'font-family':'Archivo, sans-serif','font-size':11},ch);lt.textContent=d+' s';lines[d].lab=lt;});
+  const cl={};
+  [30,60,120].forEach(d=>{cl[d]=el('polyline',{fill:'none','stroke-width':1.4,points:DATA[d].ip.map((v,i)=>`${tx(i+1)},${ty(v)}`).join(' ')},ch);
+    const lt=el('text',{x:CX+CWd+4,y:ty(DATA[d].ip[9])+4,'font-family':'Archivo, sans-serif','font-size':11},ch);lt.textContent=d+' s';cl[d].lab=lt;});
   const live=el('polyline',{fill:'none',stroke:'#2340B8','stroke-width':2.6},ch);
   const dot=el('circle',{r:4,fill:'#2340B8',style:'display:none'},ch);
-  function chartStyle(){[30,60,120].forEach(d=>{const on=d===til;lines[d].setAttribute('stroke',on?'#8C97A2':'#B9C2CA');lines[d].setAttribute('stroke-dasharray',on?'':'4 3');lines[d].lab.setAttribute('fill',on?'#2340B8':'#8C97A2');lines[d].lab.setAttribute('font-weight',on?700:400);});}
-  function chartLive(){const n=Math.min(layer,10);const pts=DATA[til].ip.slice(0,n).map((v,i)=>`${tx(i+1)},${ty(v)}`);live.setAttribute('points',pts.join(' '));
-    if(n>0){dot.style.display='';dot.setAttribute('cx',tx(n));dot.setAttribute('cy',ty(DATA[til].ip[n-1]));}else dot.style.display='none';}
 
-  // ----- physics -----
-  function deposit(){
-    if(layer>0){const m=T.length;for(let i=Math.max(0,m-2);i<m;i++)T[i]+=Ep/2/Cn*.5;}
-    for(let j=0;j<NPL;j++)T.push(1900);
-    layer++;tl=0;
-  }
-  function step(){
-    const N=T.length,q=new Array(N).fill(0);
-    for(let i=0;i<N-1;i++){const d=Gn*(T[i+1]-T[i]);q[i]+=d;q[i+1]-=d;}
-    const qb=N?Gs*(Ts-T[0]):0;if(N)q[0]+=qb;
-    for(let i=0;i<N;i++)q[i]-=hs*2*dz*(T[i]-300);
-    if(N)q[N-1]-=hs*w*(T[N-1]-300);
-    for(let i=0;i<N;i++)T[i]+=q[i]*DT/Cn;
-    Ts+=(-qb-hsub*As*(Ts-300))*DT/Cs;
-    tsim+=DT;tl+=DT;
-  }
+  // ----- playback -----
+  let til=60,S=null,tsim=0,running=false,done=false,raf=null,last=0,started=false;
+  const SP=2.4,SD=1.3,SC=3.0; // screen seconds for one pass, one wait, final cooling
   const $=id=>document.getElementById(id);
-  function fmtT(v){return Math.round(v)+' K'}
-  function draw(){
-    sub.setAttribute('fill',col(Ts));
-    nodes.forEach((r,i)=>{if(i<T.length){r.style.display='';r.setAttribute('fill',col(T[i]));}else r.style.display='none';});
-    outline.setAttribute('y',BASE-layer*LH);outline.setAttribute('height',layer*LH);
-    const ty0=BASE-layer*LH-(running&&!done?0:20);
-    torch.setAttribute('transform',`translate(${X0} ${BASE-layer*LH-4})`);
-    const on=running&&!done&&tl<1.2;arc.setAttribute('opacity',on?(.75+.25*Math.random()):0);wire.setAttribute('y2',on?-2:-8);
-    clock.textContent=`t = ${Math.round(tsim)} s`;
-    $('wl').textContent=`${layer} of 10`;
-    if(layer>0){const i=layer-1,d=DATA[til];
-      $('wi').textContent=layer>1?fmtT(d.ip[i]):'300 K';
-      $('wr').textContent=d.rd[i].toFixed(2)+' mm';
-      $('wt').textContent=d.t85[i]==null?'not reached':d.t85[i].toFixed(1)+' s';
-    }else{['wi','wr','wt'].forEach(id=>$(id).textContent='—');}
-    chartLive();
+  const tLast=()=>(NL-1)*til+PASS;
+  function rate(t){
+    if(t>=tLast())return TCOOL/SC;
+    const u=t-Math.floor(t/til)*til;
+    return u<PASS?PASS/SP:(til-PASS)/SD;
   }
-  function msg(){
-    const st=$('wstate');const d=DATA[til];
-    if(!layer){st.textContent='Pick a wait time and press Build the wall.';return;}
-    if(done){st.textContent=`Done. Before layer 10 the top of the wall was at ${Math.round(d.ip[9])} K with a ${til} s wait, compared with ${Math.round(DATA[30].ip[9])} K at 30 s and ${Math.round(DATA[120].ip[9])} K at 120 s. Every layer fused into the one below.`;return;}
-    if(cooling)st.textContent='Last layer down. The wall is cooling.';
-    else if(layer<=2)st.textContent='Early layers cool fast: the cold plate pulls heat out of them.';
-    else if(til===30&&layer>=7)st.textContent='The wall stays above 773 K between layers, so it never fully cools before the next pass.';
-    else st.textContent='Heat now has a longer path down to the plate, so the wall gets hotter with every layer.';
+  const layerAt=t=>Math.min(NL,Math.floor(t/til)+1);
+  function draw(){
+    const t=tsim;
+    const L=started?layerAt(t):0;
+    const inPass=started&&!done&&t<tLast()&&(t-(L-1)*til)<PASS;
+    const tops=new Array(NC).fill(0);
+    for(let c=0;c<NC;c++){
+      const xm=(c+.5)*CW/PX, tau=t-xm/V;
+      if(!started||tau<0){for(let j=0;j<NN;j++)cells[j][c].style.display='none';subCells[c].setAttribute('fill',col(300));continue;}
+      const si=Math.min(S.n-1,Math.floor(tau/SNAP));
+      for(let j=0;j<NN;j++){const v=S.snap[si*NN+j];const r=cells[j][c];
+        if(v===v){r.style.display='';r.setAttribute('fill',col(v));tops[c]=j+1;}else r.style.display='none';}
+      subCells[c].setAttribute('fill',col(S.sub[si]));
+    }
+    let d=`M${X0} ${BASE}`;for(let c=0;c<NC;c++){const y=BASE-tops[c]*LH/NPL;d+=` L${X0+c*CW} ${y} L${X0+(c+1)*CW} ${y}`;}d+=` L${X0+WL} ${BASE}`;
+    outline.setAttribute('d',started?d:'');
+    layLines.forEach((ln,i)=>{const n=i+1;let xe=X0;for(let c=0;c<NC;c++)if(tops[c]>n*NPL)xe=X0+(c+1)*CW;ln.setAttribute('x2',xe);});
+    let tx0,ty0;
+    if(!started){tx0=X0;ty0=BASE-4;}
+    else if(done||t>=tLast()){tx0=X0+WL+44;ty0=BASE-NL*LH-34;}
+    else{const u=t-(L-1)*til;
+      if(u<PASS){tx0=X0+u*V*PX;ty0=BASE-L*LH+2;}
+      else{const f=(u-PASS)/(til-PASS);tx0=X0+WL*(1-f);ty0=BASE-L*LH-26*Math.sin(Math.PI*f)-2;}}
+    torch.setAttribute('transform',`translate(${tx0.toFixed(1)} ${ty0.toFixed(1)})`);
+    arc.setAttribute('opacity',inPass?(.8+.2*Math.random()).toFixed(2):0);wire.setAttribute('y1',inPass?-10:-14);dirA.style.display=inPass?'':'none';
+    clock.textContent=`t = ${Math.round(t)} s`;
+    phase.textContent=!started?'':done?'Finished':t>=tLast()?'Cooling':inPass?`Depositing layer ${L}`:`Waiting before layer ${L+1}`;
+    $('wl').textContent=`${L} of 10`;
+    if(L>0){const i=L-1,dd=DATA[til];
+      $('wi').textContent=Math.round(dd.ip[i])+' K';$('wr').textContent=dd.rd[i].toFixed(2)+' mm';
+      $('wt').textContent=dd.t85[i]==null?'not reached':dd.t85[i].toFixed(1)+' s';
+      live.setAttribute('points',dd.ip.slice(0,L).map((v,k)=>`${tx(k+1)},${ty(v)}`).join(' '));
+      dot.style.display='';dot.setAttribute('cx',tx(L));dot.setAttribute('cy',ty(dd.ip[L-1]));
+    }else{['wi','wr','wt'].forEach(id=>$(id).textContent='—');live.setAttribute('points','');dot.style.display='none';}
+    msg(L,t);
+  }
+  let lastMsg='';
+  function msg(L,t){
+    const dd=DATA[til];let m;
+    if(!started)m='Pick a wait time and press Build the wall.';
+    else if(done)m=`Done. Before layer 10 the top of the wall was at ${Math.round(dd.ip[9])} K with a ${til} s wait, compared with ${Math.round(DATA[30].ip[9])} K at 30 s and ${Math.round(DATA[120].ip[9])} K at 120 s. Every layer fused into the one below.`;
+    else if(t>=tLast())m='Last layer down. The whole wall is cooling.';
+    else if(L<=2)m='Each bead goes down molten at 1900 K. The cold plate pulls heat out of the first layers fast.';
+    else if(til===30&&L>=7)m='With a 30 s wait the wall stays above 773 K between passes, so it never fully cools.';
+    else m='Heat has a longer path down to the plate now, so the wall is hotter before every new layer.';
+    if(m!==lastMsg){$('wstate').textContent=m;lastMsg=m;}
   }
   function tick(now){
     const dt=Math.min(.05,(now-last)/1000);last=now;
-    if(running&&!done){
-      const rate=(cooling?TCOOL:til)/SHOW; // sim seconds per screen second
-      let n=Math.max(1,Math.round(rate*dt/DT));
-      for(let i=0;i<n;i++){step();
-        if(!cooling&&tl>=til){if(layer<10){deposit();msg();}else{cooling=1;tl=0;msg();}}
-        else if(cooling&&tl>=TCOOL){done=true;running=false;$('build').textContent='Build again';msg();break;}
-      }
-      draw();
-    }
-    if(running)raf=requestAnimationFrame(tick);else{draw();raf=null;}
+    if(running){tsim+=rate(tsim)*dt;if(tsim>=S.tEnd-1){tsim=S.tEnd-1;done=true;running=false;$('build').textContent='Build again';}draw();}
+    raf=running?requestAnimationFrame(tick):null;
   }
-  function reset(){running=false;done=false;cooling=0;T=[];Ts=300;layer=0;tl=0;tsim=0;$('build').textContent='Build the wall';draw();msg();}
-  function instant(){ // reduced motion: compute the whole build at once
-    reset();deposit();while(true){step();if(!cooling&&tl>=til){if(layer<10)deposit();else{cooling=1;tl=0;}}else if(cooling&&tl>=TCOOL)break;}
-    done=true;$('build').textContent='Build again';draw();msg();
-  }
+  function reset(){running=false;done=false;started=false;tsim=0;$('build').textContent='Build the wall';draw();}
+  function chartStyle(){[30,60,120].forEach(d=>{const on=d===til;cl[d].setAttribute('stroke',on?'#8C97A2':'#B9C2CA');cl[d].setAttribute('stroke-dasharray',on?'':'4 3');cl[d].lab.setAttribute('fill',on?'#2340B8':'#8C97A2');cl[d].lab.setAttribute('font-weight',on?700:400);});}
   $('build').addEventListener('click',()=>{
-    if(RM){instant();return;}
+    S=sim(til);
+    if(RM){started=true;done=true;tsim=S.tEnd-1;$('build').textContent='Build again';draw();return;}
     if(running){running=false;$('build').textContent='Resume';return;}
-    if(done||!layer){reset();deposit();}
-    running=true;$('build').textContent='Pause';msg();last=performance.now();if(!raf)raf=requestAnimationFrame(tick);
+    if(done||!started){started=true;done=false;tsim=0;}
+    running=true;$('build').textContent='Pause';last=performance.now();if(!raf)raf=requestAnimationFrame(tick);
   });
   $('wreset').addEventListener('click',()=>{if(raf)cancelAnimationFrame(raf);raf=null;reset();});
   document.querySelectorAll('#dwell button').forEach(b=>b.addEventListener('click',()=>{
