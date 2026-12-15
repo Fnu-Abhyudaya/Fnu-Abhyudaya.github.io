@@ -232,6 +232,7 @@ footer{padding:80px 0 0}
       <li><a href="#waam"><span class="t">Layer builder</span></a></li>
       <li><a href="#projects"><span class="t">Projects</span></a></li>
       <li><a href="#education"><span class="t">Education</span></a></li>
+      <li><a href="#bench"><span class="t">Beam bench</span></a></li>
       <li><a href="#contact"><span class="t">Contact</span></a></li>
     </ul>
     <div class="crank" title="Slider-crank: the piston tracks how far down the page you are">
@@ -408,6 +409,37 @@ footer{padding:80px 0 0}
     <div class="courses">
       <h3>Relevant coursework</h3>
       <div class="items"><span class="chip">Solid Mechanics</span><span class="chip">Machine Design</span><span class="chip">Advanced Manufacturing</span><span class="chip">Lean Manufacturing</span><span class="chip">Finite Element Analysis</span><span class="chip">Mechanics of Materials</span><span class="chip">Industrial Robotics</span><span class="chip">Fluid Mechanics</span><span class="chip">Mechatronics</span><span class="chip">Fracture and Fatigue</span><span class="chip">Heat Transfer</span><span class="chip">Quality Management Systems</span></div>
+    </div>
+  </section>
+
+  <section id="bench" aria-labelledby="h-bench">
+    <div class="sec-head"><h2 id="h-bench">Beam bench</h2><p>A 1 m cantilever, 25 × 50 mm section. Pull the tip down or use the slider.</p></div>
+    <div class="bench">
+      <div class="bench-fig">
+        <svg id="beam" viewBox="0 0 680 420" role="img" aria-label="Cantilever beam fixed at the left wall. Its deflected shape and bending stress update as the tip load changes."></svg>
+      </div>
+      <div class="bench-panel">
+        <div>
+          <h3>Material</h3>
+          <div class="mat" id="mats" role="group" aria-label="Beam material">
+            <button type="button" data-m="steel" aria-pressed="true">Structural steel</button>
+            <button type="button" data-m="al" aria-pressed="false">Aluminum 6061-T6</button>
+            <button type="button" data-m="ti" aria-pressed="false">Ti-6Al-4V</button>
+          </div>
+        </div>
+        <div class="load">
+          <label for="P"><span>Tip load <i>P</i></span><b id="Pv">0 N</b></label>
+          <input id="P" type="range" min="0" max="10000" step="50" value="0">
+        </div>
+        <div class="nums">
+          <div><small>Tip deflection</small><b id="dv">0.0 mm</b></div>
+          <div><small>Max bending stress</small><b id="sv">0 MPa</b></div>
+          <div><small>Yield strength</small><b id="yv">250 MPa</b></div>
+          <div><small>Safety factor</small><b id="nv">—</b></div>
+        </div>
+        <p class="state" id="state" aria-live="polite">No load. Pull the tip down to bend the beam.</p>
+        <p class="eq">δ = <i>PL</i>³ / 3<i>EI</i> and σ = <i>M c</i> / <i>I</i>, with <i>M</i> = <i>P</i>(<i>L</i> − <i>x</i>). Linear elastic; deflection is drawn 2.5× larger than true scale.</p>
+      </div>
     </div>
   </section>
 
@@ -796,6 +828,126 @@ function drawGear(g,N,m,opt){
     if(raf)cancelAnimationFrame(raf);raf=null;reset();
   }));
   chartStyle();reset();
+})();
+
+/* ---------- beam bench ---------- */
+(function(){
+  const svg=document.getElementById('beam');if(!svg)return;
+  const MAT={steel:{E:200e3,Sy:250,name:'structural steel'},al:{E:69e3,Sy:276,name:'aluminum 6061-T6'},ti:{E:114e3,Sy:880,name:'Ti-6Al-4V'}}; // MPa
+  const Lmm=1000,b=25,h=50,I=b*h**3/12,c=h/2;
+  const X0=92,Y0=130,LP=520,TP=24,S=LP/Lmm,EXAG=2.5;
+  let mat='steel',P=0,disp=0,vel=0,dragging=false,anim=null;
+  // wall
+  const wall=el('g',{},svg);
+  el('rect',{x:X0-34,y:50,width:34,height:200,fill:'url(#hatch)'},wall);
+  const defs=el('defs',{},svg);
+  const pat=el('pattern',{id:'hatch',width:10,height:10,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},defs);
+  el('rect',{width:10,height:10,fill:'#E7EBEE'},pat);el('line',{x1:0,y1:0,x2:0,y2:10,stroke:'#16202A','stroke-width':1.4},pat);
+  const grad=el('linearGradient',{id:'stress',x1:0,y1:0,x2:1,y2:0},defs);
+  const stops=[];for(let i=0;i<=10;i++)stops.push(el('stop',{offset:i/10},grad));
+  el('line',{x1:X0,y1:50,x2:X0,y2:250,stroke:'#16202A','stroke-width':2},wall);
+  // undeformed centerline
+  el('line',{x1:X0,y1:Y0,x2:X0+LP+30,y2:Y0,stroke:'#56616D','stroke-width':.9,'stroke-dasharray':'16 4 3 4'},svg);
+  const ghost=el('rect',{x:X0,y:Y0-TP/2,width:LP,height:TP,fill:'none',stroke:'#8C97A2','stroke-width':1,'stroke-dasharray':'5 4'},svg);
+  const beam=el('path',{fill:'url(#stress)',stroke:'#16202A','stroke-width':1.6,'stroke-linejoin':'round'},svg);
+  // load arrow + handle
+  const arrow=el('g',{},svg);
+  const shaft=el('line',{stroke:'#2340B8','stroke-width':2.4},arrow);
+  const head=el('path',{fill:'#2340B8'},arrow);
+  const handle=el('circle',{r:13,fill:'#fff',stroke:'#2340B8','stroke-width':2.4,class:'mass',tabindex:-1},svg);
+  const pl=el('text',{'font-family':'Archivo, sans-serif','font-size':15,fill:'#2340B8','font-weight':600},svg);
+  // dimension: deflection
+  const dim=el('g',{stroke:'#16202A','stroke-width':1,fill:'none'},svg);
+  const dimL1=el('line',{},dim),dimL2=el('line',{},dim),dimV=el('line',{'marker-start':'url(#ar)','marker-end':'url(#ar)'},dim);
+  const mk=el('marker',{id:'ar',viewBox:'0 0 10 10',refX:5,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);el('path',{d:'M0 0L10 5L0 10z',fill:'#16202A'},mk);
+  const dimT=el('text',{'font-family':'Archivo, sans-serif','font-size':14,fill:'#16202A'},svg);
+  // length dimension (static)
+  el('line',{x1:X0,y1:34,x2:X0+LP,y2:34,stroke:'#16202A','stroke-width':1,'marker-start':'url(#ar)','marker-end':'url(#ar)'},svg);
+  el('line',{x1:X0+LP,y1:26,x2:X0+LP,y2:Y0-TP/2-4,stroke:'#16202A','stroke-width':.8},svg);
+  const lt=el('text',{x:X0+LP/2,y:26,'text-anchor':'middle','font-family':'Archivo, sans-serif','font-size':14,fill:'#16202A'},svg);lt.textContent='L = 1000 mm';
+  // colour key
+  const key=el('g',{'font-family':'Archivo, sans-serif','font-size':12,fill:'#56616D'},svg);
+  const kg=el('linearGradient',{id:'kg'},defs);
+  [[0,'#2340B8'],[.35,'#2FA7A0'],[.6,'#E9C46A'],[.85,'#E07A2E'],[1,'#B42318']].forEach(s=>el('stop',{offset:s[0],'stop-color':s[1]},kg));
+  el('rect',{x:X0,y:392,width:180,height:9,fill:'url(#kg)',stroke:'#16202A','stroke-width':.8},key);
+  const k0=el('text',{x:X0,y:415},key);k0.textContent='0';
+  const k1=el('text',{x:X0+180,y:415,'text-anchor':'end'},key);
+  const k2=el('text',{x:X0+192,y:400},key);k2.textContent='bending stress, scaled to yield';
+  function cmap(t){t=Math.max(0,Math.min(1,t));const s=[[0,[35,64,184]],[.35,[47,167,160]],[.6,[233,196,106]],[.85,[224,122,46]],[1,[180,35,24]]];
+    for(let i=1;i<s.length;i++)if(t<=s[i][0]){const a=s[i-1],b2=s[i],u=(t-a[0])/(b2[0]-a[0]);return`rgb(${a[1].map((v,j)=>Math.round(v+(b2[1][j]-v)*u)).join(',')})`;}return'rgb(180,35,24)';}
+  const $=id=>document.getElementById(id);
+  function solve(Pn){const M=MAT[mat];const d=Pn*Lmm**3/(3*M.E*I);const s=Pn*Lmm*c/I;return{d,s,M};}
+  function draw(){
+    const {d:dTrue,s,M}=solve(P);
+    // displayed tip deflection (animated value 'disp' in mm true)
+    const dPx=disp*S*EXAG;
+    const pts=[],n=40;
+    for(let i=0;i<=n;i++){const x=i/n;const y=dPx*(x*x*(3-x))/2;pts.push([X0+x*LP,Y0+y]);}
+    // build beam outline offset +-TP/2 along normal (approx vertical)
+    let top='',bot='';
+    pts.forEach((p,i)=>{top+=(i?'L':'M')+p[0].toFixed(1)+' '+(p[1]-TP/2).toFixed(1)+' ';});
+    for(let i=n;i>=0;i--){bot+='L'+pts[i][0].toFixed(1)+' '+(pts[i][1]+TP/2).toFixed(1)+' ';}
+    beam.setAttribute('d',top+bot+'Z');
+    // stress gradient along length: sigma(x) = s*(1-x)
+    const sNow=disp>0?(disp/Math.max(1e-9,dTrue||1e-9))*s:0;
+    const sAnim=P>0?s*(disp/dTrue):0;
+    stops.forEach((st,i)=>{const x=i/10;st.setAttribute('stop-color',cmap(Math.abs(sAnim)*(1-x)/M.Sy));});
+    k1.textContent=M.Sy+' MPa';
+    const tx=pts[n][0],ty=pts[n][1];
+    const len=30+P/10000*50;
+    shaft.setAttribute('x1',tx);shaft.setAttribute('y1',ty+TP/2+len);shaft.setAttribute('x2',tx);shaft.setAttribute('y2',ty+TP/2+12);
+    head.setAttribute('d',`M${tx-7} ${ty+TP/2+14} L${tx} ${ty+TP/2+1} L${tx+7} ${ty+TP/2+14}Z`);
+    // pulling arrow points down: flip
+    head.setAttribute('d',`M${tx-7} ${ty+TP/2+len-12} L${tx} ${ty+TP/2+len+2} L${tx+7} ${ty+TP/2+len-12}Z`);
+    shaft.setAttribute('y1',ty+TP/2+4);shaft.setAttribute('y2',ty+TP/2+len-4);
+    handle.setAttribute('cx',tx);handle.setAttribute('cy',ty+TP/2+len+16);
+    pl.setAttribute('x',tx-22);pl.setAttribute('text-anchor','end');pl.setAttribute('y',ty+TP/2+len+21);pl.textContent=`P = ${(P/1000).toFixed(2)} kN`;
+    // deflection dimension
+    const dx=X0+LP+44;
+    dimL1.setAttribute('x1',X0+LP+4);dimL1.setAttribute('y1',Y0);dimL1.setAttribute('x2',dx+8);dimL1.setAttribute('y2',Y0);
+    dimL2.setAttribute('x1',tx+4);dimL2.setAttribute('y1',ty);dimL2.setAttribute('x2',dx+8);dimL2.setAttribute('y2',ty);
+    const vis=dPx>14;dim.style.display=vis?'':'none';dimT.style.display=vis?'':'none';
+    dimV.setAttribute('x1',dx);dimV.setAttribute('y1',Y0);dimV.setAttribute('x2',dx);dimV.setAttribute('y2',ty);
+    dimT.setAttribute('x',dx+12);dimT.setAttribute('y',(Y0+ty)/2+5);dimT.textContent='δ';
+    // numbers
+    $('Pv').textContent=Math.round(P).toLocaleString()+' N';
+    $('dv').textContent=dTrue.toFixed(1)+' mm';
+    $('sv').textContent=Math.round(s)+' MPa';
+    $('yv').textContent=M.Sy+' MPa';
+    $('nv').textContent=P>0?(M.Sy/s).toFixed(2):'—';
+    const st=$('state');
+    if(P===0){st.textContent='No load. Pull the tip down to bend the beam.';st.className='state';}
+    else if(s>M.Sy){st.textContent=`Over the yield strength of ${M.name}. A real beam would bend permanently here; this linear model no longer applies.`;st.className='state bad';}
+    else{st.textContent=`Elastic. The beam springs back when you let go. Highest stress is at the wall, where the moment is largest.`;st.className='state';}
+  }
+  function animateTo(){
+    if(anim)cancelAnimationFrame(anim);
+    let last=performance.now();
+    const step=now=>{
+      const dt=Math.min(.033,(now-last)/1000);last=now;
+      const target=solve(P).d;
+      if(RM){disp=target;vel=0;draw();return;}
+      // under-damped second-order response, wn ~ 14 rad/s, zeta 0.18
+      const wn=14,z=.18;const acc=wn*wn*(target-disp)-2*z*wn*vel;vel+=acc*dt;disp+=vel*dt;
+      draw();
+      if(Math.abs(target-disp)>1e-3||Math.abs(vel)>1e-3)anim=requestAnimationFrame(step);else{disp=target;draw();}
+    };
+    anim=requestAnimationFrame(step);
+  }
+  const slider=$('P');
+  slider.addEventListener('input',()=>{P=+slider.value;animateTo();});
+  document.querySelectorAll('#mats button').forEach(bn=>bn.addEventListener('click',()=>{
+    document.querySelectorAll('#mats button').forEach(x=>x.setAttribute('aria-pressed',x===bn));mat=bn.dataset.m;animateTo();}));
+  function pt(e){const r=svg.getBoundingClientRect();return (e.clientY-r.top)*(420/r.height);}
+  let startY=0,startP=0;
+  const grab=e=>{dragging=true;startY=pt(e);startP=P;e.target.setPointerCapture&&e.target.setPointerCapture(e.pointerId);e.preventDefault();};
+  handle.addEventListener('pointerdown',grab);beam.addEventListener('pointerdown',grab);beam.style.cursor='ns-resize';
+  svg.addEventListener('pointermove',e=>{if(!dragging)return;const dy=pt(e)-startY;P=Math.max(0,Math.min(10000,Math.round((startP+dy*60)/50)*50));slider.value=P;animateTo();});
+  const drop=()=>{if(!dragging)return;dragging=false;
+    // release: spring back to unloaded
+    P=0;slider.value=0;animateTo();};
+  svg.addEventListener('pointerup',drop);svg.addEventListener('pointercancel',drop);
+  draw();
 })();
 
 /* ---------- spring mass damper ---------- */
