@@ -130,7 +130,7 @@ section{padding:96px 0 40px;scroll-margin-top:60px}
 .stop::after{content:"";position:absolute;right:-4px;top:-3.5px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
 @media (max-width:720px){.rack-wrap{padding-left:122px}.stop{left:-24px;width:12px}}
 
-/* ---------- beam bench ---------- */
+/* ---------- interactive bench layout ---------- */
 .bench{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0;border:1.5px solid var(--ink);background:var(--sheet)}
 .bench-fig{padding:18px 18px 10px;border-right:1.5px solid var(--ink)}
 .bench-fig svg{width:100%;height:auto;display:block;touch-action:none}
@@ -149,6 +149,7 @@ input[type=range]{width:100%;accent-color:var(--dye)}
 .state.bad{color:var(--warn);font-weight:600}
 .eq{font-size:14px;color:var(--graphite);line-height:1.5}
 .eq i{font-style:italic}
+#ichart{width:100%;height:auto;display:block}
 @media (max-width:900px){.bench{grid-template-columns:minmax(0,1fr)}.bench-fig{border-right:none;border-bottom:1.5px solid var(--ink)}}
 
 /* ---------- projects as drawing sheets ---------- */
@@ -228,7 +229,7 @@ footer{padding:80px 0 0}
     <ul class="nav-links">
       <li><a href="#skills"><span class="t">Skills</span></a></li>
       <li><a href="#experience"><span class="t">Experience</span></a></li>
-      <li><a href="#bench"><span class="t">Beam bench</span></a></li>
+      <li><a href="#waam"><span class="t">Layer builder</span></a></li>
       <li><a href="#projects"><span class="t">Projects</span></a></li>
       <li><a href="#education"><span class="t">Education</span></a></li>
       <li><a href="#contact"><span class="t">Contact</span></a></li>
@@ -333,33 +334,31 @@ footer{padding:80px 0 0}
     </div>
   </section>
 
-  <section id="bench" aria-labelledby="h-bench">
-    <div class="sec-head"><h2 id="h-bench">Beam bench</h2><p>A 1 m cantilever, 25 × 50 mm section. Pull the tip down or use the slider.</p></div>
+  <section id="waam" aria-labelledby="h-waam">
+    <div class="sec-head"><h2 id="h-waam">WAAM layer builder</h2><p>Build a 10-layer steel wall and watch the heat build up layer by layer.</p></div>
     <div class="bench">
       <div class="bench-fig">
-        <svg id="beam" viewBox="0 0 680 420" role="img" aria-label="Cantilever beam fixed at the left wall. Its deflected shape and bending stress update as the tip load changes."></svg>
+        <svg id="wall" viewBox="0 0 680 480" role="img" aria-label="Side view of a wire arc additive manufacturing wall being built on a steel plate, coloured by temperature."></svg>
       </div>
       <div class="bench-panel">
         <div>
-          <h3>Material</h3>
-          <div class="mat" id="mats" role="group" aria-label="Beam material">
-            <button type="button" data-m="steel" aria-pressed="true">Structural steel</button>
-            <button type="button" data-m="al" aria-pressed="false">Aluminum 6061-T6</button>
-            <button type="button" data-m="ti" aria-pressed="false">Ti-6Al-4V</button>
+          <h3>Wait between layers</h3>
+          <div class="mat" id="dwell" role="group" aria-label="Interlayer time">
+            <button type="button" data-t="30" aria-pressed="false">30 s</button>
+            <button type="button" data-t="60" aria-pressed="true">60 s</button>
+            <button type="button" data-t="120" aria-pressed="false">120 s</button>
           </div>
         </div>
-        <div class="load">
-          <label for="P"><span>Tip load <i>P</i></span><b id="Pv">0 N</b></label>
-          <input id="P" type="range" min="0" max="10000" step="50" value="0">
-        </div>
+        <div class="btns"><button class="btn primary" type="button" id="build">Build the wall</button><button class="btn" type="button" id="wreset">Reset</button></div>
         <div class="nums">
-          <div><small>Tip deflection</small><b id="dv">0.0 mm</b></div>
-          <div><small>Max bending stress</small><b id="sv">0 MPa</b></div>
-          <div><small>Yield strength</small><b id="yv">250 MPa</b></div>
-          <div><small>Safety factor</small><b id="nv">—</b></div>
+          <div><small>Layer</small><b id="wl">0 of 10</b></div>
+          <div><small>Interpass temperature</small><b id="wi">—</b></div>
+          <div><small>Remelt into layer below</small><b id="wr">—</b></div>
+          <div><small>Cooling time, 800 to 500 °C</small><b id="wt">—</b></div>
         </div>
-        <p class="state" id="state" aria-live="polite">No load. Pull the tip down to bend the beam.</p>
-        <p class="eq">δ = <i>PL</i>³ / 3<i>EI</i> and σ = <i>M c</i> / <i>I</i>, with <i>M</i> = <i>P</i>(<i>L</i> − <i>x</i>). Linear elastic; deflection is drawn 2.5× larger than true scale.</p>
+        <svg id="ichart" viewBox="0 0 320 170" role="img" aria-label="Interpass temperature for each layer, for 30, 60 and 120 second waits."></svg>
+        <p class="state" id="wstate" aria-live="polite">Pick a wait time and press Build the wall.</p>
+        <p class="eq">Numbers come from my 2D finite volume simulation of an ER70S-6 steel wall (2250 W arc, 8 mm/s, 2 mm layers). The colours come from a simpler 1D model tuned to match it.</p>
       </div>
     </div>
   </section>
@@ -623,124 +622,158 @@ function drawGear(g,N,m,opt){
   new ResizeObserver(()=>{if(wrap.offsetHeight!==H){drawRack();upd();}}).observe(wrap);
 })();
 
-/* ---------- beam bench ---------- */
+/* ---------- WAAM layer builder ---------- */
 (function(){
-  const svg=document.getElementById('beam');if(!svg)return;
-  const MAT={steel:{E:200e3,Sy:250,name:'structural steel'},al:{E:69e3,Sy:276,name:'aluminum 6061-T6'},ti:{E:114e3,Sy:880,name:'Ti-6Al-4V'}}; // MPa
-  const Lmm=1000,b=25,h=50,I=b*h**3/12,c=h/2;
-  const X0=92,Y0=130,LP=520,TP=24,S=LP/Lmm,EXAG=2.5;
-  let mat='steel',P=0,disp=0,vel=0,dragging=false,anim=null;
-  // wall
-  const wall=el('g',{},svg);
-  el('rect',{x:X0-34,y:50,width:34,height:200,fill:'url(#hatch)'},wall);
+  const svg=document.getElementById('wall');if(!svg)return;
+  // Results from the 2D finite volume simulation (report Table 2)
+  const DATA={
+    30:{ip:[300,388.1,457.7,524.3,592.0,660.1,724.9,783.0,833.0,874.7],rd:[.53,.69,.72,.75,.87,.97,1.05,1.12,1.16,1.18],t85:[1.33,2.55,4.37,7.02,10.75,15.71,null,null,null,45.07]},
+    60:{ip:[300,369.0,429.3,483.6,532.3,576.2,615.7,651.0,681.8,708.0],rd:[.53,.68,.71,.73,.77,.86,.91,.96,1.00,1.03],t85:[1.33,2.41,4.12,6.53,9.77,13.79,18.65,24.01,29.65,35.10]},
+    120:{ip:[300,363.8,418.7,465.0,503.1,533.5,557.1,575.1,588.5,598.5],rd:[.53,.68,.71,.73,.74,.78,.83,.86,.87,.88],t85:[1.33,2.36,3.98,6.19,8.93,12.08,15.32,18.56,21.60,24.15]}
+  };
+  // Simplified 1D model, tuned to the 2D results
+  const rho=7700,cp=701.3,k=33,w=6e-3,dz=1e-3,NPL=2,Ep=101997;
+  const hs=48.32,Gs=25.05,Cs=rho*cp*(60e-3*10e-3)*0.5305,hsub=6.938,As=0.12;
+  const Cn=rho*cp*w*dz,Gn=k*w/dz,DT=0.05,TCOOL=300;
+  const SHOW=3.2; // seconds on screen per layer
+  let til=60,T=[],Ts=300,layer=0,tl=0,tsim=0,running=false,done=false,raf=null,last=0,cooling=0;
+
+  // ----- drawing -----
+  const X0=330,BW=84,LH=29,BASE=422,SUBW=560;  // wall centred at X0
   const defs=el('defs',{},svg);
-  const pat=el('pattern',{id:'hatch',width:10,height:10,patternUnits:'userSpaceOnUse',patternTransform:'rotate(45)'},defs);
-  el('rect',{width:10,height:10,fill:'#E7EBEE'},pat);el('line',{x1:0,y1:0,x2:0,y2:10,stroke:'#16202A','stroke-width':1.4},pat);
-  const grad=el('linearGradient',{id:'stress',x1:0,y1:0,x2:1,y2:0},defs);
-  const stops=[];for(let i=0;i<=10;i++)stops.push(el('stop',{offset:i/10},grad));
-  el('line',{x1:X0,y1:50,x2:X0,y2:250,stroke:'#16202A','stroke-width':2},wall);
-  // undeformed centerline
-  el('line',{x1:X0,y1:Y0,x2:X0+LP+30,y2:Y0,stroke:'#56616D','stroke-width':.9,'stroke-dasharray':'16 4 3 4'},svg);
-  const ghost=el('rect',{x:X0,y:Y0-TP/2,width:LP,height:TP,fill:'none',stroke:'#8C97A2','stroke-width':1,'stroke-dasharray':'5 4'},svg);
-  const beam=el('path',{fill:'url(#stress)',stroke:'#16202A','stroke-width':1.6,'stroke-linejoin':'round'},svg);
-  // load arrow + handle
-  const arrow=el('g',{},svg);
-  const shaft=el('line',{stroke:'#2340B8','stroke-width':2.4},arrow);
-  const head=el('path',{fill:'#2340B8'},arrow);
-  const handle=el('circle',{r:13,fill:'#fff',stroke:'#2340B8','stroke-width':2.4,class:'mass',tabindex:-1},svg);
-  const pl=el('text',{'font-family':'Archivo, sans-serif','font-size':15,fill:'#2340B8','font-weight':600},svg);
-  // dimension: deflection
-  const dim=el('g',{stroke:'#16202A','stroke-width':1,fill:'none'},svg);
-  const dimL1=el('line',{},dim),dimL2=el('line',{},dim),dimV=el('line',{'marker-start':'url(#ar)','marker-end':'url(#ar)'},dim);
-  const mk=el('marker',{id:'ar',viewBox:'0 0 10 10',refX:5,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);el('path',{d:'M0 0L10 5L0 10z',fill:'#16202A'},mk);
-  const dimT=el('text',{'font-family':'Archivo, sans-serif','font-size':14,fill:'#16202A'},svg);
-  // length dimension (static)
-  el('line',{x1:X0,y1:34,x2:X0+LP,y2:34,stroke:'#16202A','stroke-width':1,'marker-start':'url(#ar)','marker-end':'url(#ar)'},svg);
-  el('line',{x1:X0+LP,y1:26,x2:X0+LP,y2:Y0-TP/2-4,stroke:'#16202A','stroke-width':.8},svg);
-  const lt=el('text',{x:X0+LP/2,y:26,'text-anchor':'middle','font-family':'Archivo, sans-serif','font-size':14,fill:'#16202A'},svg);lt.textContent='L = 1000 mm';
-  // colour key
-  const key=el('g',{'font-family':'Archivo, sans-serif','font-size':12,fill:'#56616D'},svg);
-  const kg=el('linearGradient',{id:'kg'},defs);
-  [[0,'#2340B8'],[.35,'#2FA7A0'],[.6,'#E9C46A'],[.85,'#E07A2E'],[1,'#B42318']].forEach(s=>el('stop',{offset:s[0],'stop-color':s[1]},kg));
-  el('rect',{x:X0,y:392,width:180,height:9,fill:'url(#kg)',stroke:'#16202A','stroke-width':.8},key);
-  const k0=el('text',{x:X0,y:415},key);k0.textContent='0';
-  const k1=el('text',{x:X0+180,y:415,'text-anchor':'end'},key);
-  const k2=el('text',{x:X0+192,y:400},key);k2.textContent='bending stress, scaled to yield';
-  function cmap(t){t=Math.max(0,Math.min(1,t));const s=[[0,[35,64,184]],[.35,[47,167,160]],[.6,[233,196,106]],[.85,[224,122,46]],[1,[180,35,24]]];
-    for(let i=1;i<s.length;i++)if(t<=s[i][0]){const a=s[i-1],b2=s[i],u=(t-a[0])/(b2[0]-a[0]);return`rgb(${a[1].map((v,j)=>Math.round(v+(b2[1][j]-v)*u)).join(',')})`;}return'rgb(180,35,24)';}
+  const g=el('linearGradient',{id:'heat',x1:0,y1:1,x2:0,y2:0},defs);
+  const CM=[[0,[59,74,90]],[.094,[91,42,134]],[.219,[181,49,58]],[.375,[229,118,43]],[.625,[247,201,72]],[1,[255,246,213]]];
+  CM.forEach(c=>el('stop',{offset:c[0],'stop-color':`rgb(${c[1].join(',')})`},g));
+  const col=Tk=>{let t=(Tk-300)/1600;t=Math.max(0,Math.min(1,t));for(let i=1;i<CM.length;i++)if(t<=CM[i][0]){const a=CM[i-1],b=CM[i],u=(t-a[0])/(b[0]-a[0]);return`rgb(${a[1].map((v,j)=>Math.round(v+(b[1][j]-v)*u)).join(',')})`;}return'rgb(255,250,225)';};
+  const heatPos=v=>(v-300)/1600;
+  const glow=el('radialGradient',{id:'arcglow'},defs);
+  el('stop',{offset:0,'stop-color':'#fff','stop-opacity':1},glow);el('stop',{offset:.35,'stop-color':'#9fc2ff','stop-opacity':.8},glow);el('stop',{offset:1,'stop-color':'#2340B8','stop-opacity':0},glow);
+  // substrate
+  const sub=el('rect',{x:X0-SUBW/2,y:BASE,width:SUBW,height:44,stroke:'#16202A','stroke-width':1.6},svg);
+  // table under the plate
+  el('line',{x1:X0-SUBW/2-20,y1:BASE+45,x2:X0+SUBW/2+20,y2:BASE+45,stroke:'#16202A','stroke-width':2},svg);
+  // layer outlines (ghost) and node rects
+  const ghost=el('g',{},svg),cells=el('g',{},svg);
+  const nodes=[];
+  for(let n=0;n<10;n++){
+    el('rect',{x:X0-BW/2,y:BASE-(n+1)*LH,width:BW,height:LH,fill:'none',stroke:'#8C97A2','stroke-width':1,'stroke-dasharray':'4 4'},ghost);
+    for(let j=0;j<NPL;j++){
+      const r=el('rect',{x:X0-BW/2,y:BASE-n*LH-(j+1)*LH/NPL,width:BW,height:LH/NPL+.4,style:'display:none'},cells);nodes.push(r);
+    }
+  }
+  const outline=el('rect',{x:X0-BW/2,y:BASE,width:BW,height:0,fill:'none',stroke:'#16202A','stroke-width':1.6},svg);
+  // layer numbers
+  const lab=el('g',{'font-family':'Archivo, sans-serif','font-size':12,fill:'#56616D'},svg);
+  for(let n=0;n<10;n++){const t=el('text',{x:X0-BW/2-12,y:BASE-n*LH-LH/2+4,'text-anchor':'end'},lab);t.textContent=n+1;}
+  // height dimension
+  el('line',{x1:X0+BW/2+28,y1:BASE,x2:X0+BW/2+28,y2:BASE-10*LH,stroke:'#16202A','stroke-width':1,'marker-start':'url(#wa)','marker-end':'url(#wa)'},svg);
+  const mk=el('marker',{id:'wa',viewBox:'0 0 10 10',refX:5,refY:5,markerWidth:7,markerHeight:7,orient:'auto-start-reverse'},defs);el('path',{d:'M0 0L10 5L0 10z',fill:'#16202A'},mk);
+  const hd=el('text',{x:X0+BW/2+38,y:BASE-5*LH+4,'font-family':'Archivo, sans-serif','font-size':13,fill:'#16202A'},svg);hd.textContent='20 mm';
+  // torch
+  const torch=el('g',{},svg);
+  const arc=el('circle',{cx:0,cy:0,r:30,fill:'url(#arcglow)',opacity:0},torch);
+  el('path',{d:'M-18 -92 H18 V-40 L9 -12 H-9 L-18 -40 Z',fill:'#B9C2CA',stroke:'#16202A','stroke-width':1.6},torch);
+  el('rect',{x:-6,y:-12,width:12,height:6,fill:'#8C97A2',stroke:'#16202A','stroke-width':1.2},torch);
+  const wire=el('line',{x1:0,y1:-6,x2:0,y2:-2,stroke:'#C2410C','stroke-width':2},torch);
+  el('path',{d:'M-10 -92 V-118 M10 -92 V-118',stroke:'#16202A','stroke-width':1.6},torch);
+  const tlab=el('text',{x:26,y:-60,'font-family':'Archivo, sans-serif','font-size':13,fill:'#16202A'},torch);tlab.textContent='Torch';
+  // clock and scale
+  const clock=el('text',{x:24,y:30,'font-family':'Archivo, sans-serif','font-size':15,fill:'#16202A','font-weight':600},svg);
+  const scaleX=640;
+  el('rect',{x:scaleX,y:150,width:14,height:260,fill:'url(#heat)',stroke:'#16202A','stroke-width':1},svg);
+  const sl=el('g',{'font-family':'Archivo, sans-serif','font-size':12,fill:'#56616D'},svg);
+  [[300,'300 K'],[500,'500 K'],[700,'700 K'],[900,'900 K'],[1300,'1300 K'],[1712,'1712 K, melts'],[1900,'1900 K']].forEach(([v,t])=>{const y=410-heatPos(v)*260;el('line',{x1:scaleX-4,y1:y,x2:scaleX,y2:y,stroke:'#16202A'},sl);const tx=el('text',{x:scaleX-8,y:y+4,'text-anchor':'end'},sl);tx.textContent=t;});
+
+  // ----- interpass chart -----
+  const ch=document.getElementById('ichart');
+  const CX=44,CY=140,CW=226,CH=118,tx=n=>CX+(n-1)*CW/9,ty=v=>CY-(v-300)/(900-300)*CH;
+  const cg=el('g',{'font-family':'Archivo, sans-serif','font-size':11,fill:'#56616D'},ch);
+  [300,500,700,900].forEach(v=>{el('line',{x1:CX,y1:ty(v),x2:CX+CW,y2:ty(v),stroke:'rgba(22,32,42,.15)'},cg);const t=el('text',{x:CX-6,y:ty(v)+4,'text-anchor':'end'},cg);t.textContent=v;});
+  [1,5,10].forEach(n=>{const t=el('text',{x:tx(n),y:CY+16,'text-anchor':n===1?'start':n===10?'end':'middle'},cg);t.textContent='Layer '+n;});
+  const yl=el('text',{x:CX,y:12},cg);yl.textContent='Interpass temperature, K';
+  const lines={};
+  [30,60,120].forEach(d=>{lines[d]=el('polyline',{fill:'none','stroke-width':1.4},ch);
+    const p=DATA[d].ip.map((v,i)=>`${tx(i+1)},${ty(v)}`).join(' ');lines[d].setAttribute('points',p);
+    const lt=el('text',{x:CX+CW+4,y:ty(DATA[d].ip[9])+4,'font-family':'Archivo, sans-serif','font-size':11},ch);lt.textContent=d+' s';lines[d].lab=lt;});
+  const live=el('polyline',{fill:'none',stroke:'#2340B8','stroke-width':2.6},ch);
+  const dot=el('circle',{r:4,fill:'#2340B8',style:'display:none'},ch);
+  function chartStyle(){[30,60,120].forEach(d=>{const on=d===til;lines[d].setAttribute('stroke',on?'#8C97A2':'#B9C2CA');lines[d].setAttribute('stroke-dasharray',on?'':'4 3');lines[d].lab.setAttribute('fill',on?'#2340B8':'#8C97A2');lines[d].lab.setAttribute('font-weight',on?700:400);});}
+  function chartLive(){const n=Math.min(layer,10);const pts=DATA[til].ip.slice(0,n).map((v,i)=>`${tx(i+1)},${ty(v)}`);live.setAttribute('points',pts.join(' '));
+    if(n>0){dot.style.display='';dot.setAttribute('cx',tx(n));dot.setAttribute('cy',ty(DATA[til].ip[n-1]));}else dot.style.display='none';}
+
+  // ----- physics -----
+  function deposit(){
+    if(layer>0){const m=T.length;for(let i=Math.max(0,m-2);i<m;i++)T[i]+=Ep/2/Cn*.5;}
+    for(let j=0;j<NPL;j++)T.push(1900);
+    layer++;tl=0;
+  }
+  function step(){
+    const N=T.length,q=new Array(N).fill(0);
+    for(let i=0;i<N-1;i++){const d=Gn*(T[i+1]-T[i]);q[i]+=d;q[i+1]-=d;}
+    const qb=N?Gs*(Ts-T[0]):0;if(N)q[0]+=qb;
+    for(let i=0;i<N;i++)q[i]-=hs*2*dz*(T[i]-300);
+    if(N)q[N-1]-=hs*w*(T[N-1]-300);
+    for(let i=0;i<N;i++)T[i]+=q[i]*DT/Cn;
+    Ts+=(-qb-hsub*As*(Ts-300))*DT/Cs;
+    tsim+=DT;tl+=DT;
+  }
   const $=id=>document.getElementById(id);
-  function solve(Pn){const M=MAT[mat];const d=Pn*Lmm**3/(3*M.E*I);const s=Pn*Lmm*c/I;return{d,s,M};}
+  function fmtT(v){return Math.round(v)+' K'}
   function draw(){
-    const {d:dTrue,s,M}=solve(P);
-    // displayed tip deflection (animated value 'disp' in mm true)
-    const dPx=disp*S*EXAG;
-    const pts=[],n=40;
-    for(let i=0;i<=n;i++){const x=i/n;const y=dPx*(x*x*(3-x))/2;pts.push([X0+x*LP,Y0+y]);}
-    // build beam outline offset +-TP/2 along normal (approx vertical)
-    let top='',bot='';
-    pts.forEach((p,i)=>{top+=(i?'L':'M')+p[0].toFixed(1)+' '+(p[1]-TP/2).toFixed(1)+' ';});
-    for(let i=n;i>=0;i--){bot+='L'+pts[i][0].toFixed(1)+' '+(pts[i][1]+TP/2).toFixed(1)+' ';}
-    beam.setAttribute('d',top+bot+'Z');
-    // stress gradient along length: sigma(x) = s*(1-x)
-    const sNow=disp>0?(disp/Math.max(1e-9,dTrue||1e-9))*s:0;
-    const sAnim=P>0?s*(disp/dTrue):0;
-    stops.forEach((st,i)=>{const x=i/10;st.setAttribute('stop-color',cmap(Math.abs(sAnim)*(1-x)/M.Sy));});
-    k1.textContent=M.Sy+' MPa';
-    const tx=pts[n][0],ty=pts[n][1];
-    const len=30+P/10000*50;
-    shaft.setAttribute('x1',tx);shaft.setAttribute('y1',ty+TP/2+len);shaft.setAttribute('x2',tx);shaft.setAttribute('y2',ty+TP/2+12);
-    head.setAttribute('d',`M${tx-7} ${ty+TP/2+14} L${tx} ${ty+TP/2+1} L${tx+7} ${ty+TP/2+14}Z`);
-    // pulling arrow points down: flip
-    head.setAttribute('d',`M${tx-7} ${ty+TP/2+len-12} L${tx} ${ty+TP/2+len+2} L${tx+7} ${ty+TP/2+len-12}Z`);
-    shaft.setAttribute('y1',ty+TP/2+4);shaft.setAttribute('y2',ty+TP/2+len-4);
-    handle.setAttribute('cx',tx);handle.setAttribute('cy',ty+TP/2+len+16);
-    pl.setAttribute('x',tx-22);pl.setAttribute('text-anchor','end');pl.setAttribute('y',ty+TP/2+len+21);pl.textContent=`P = ${(P/1000).toFixed(2)} kN`;
-    // deflection dimension
-    const dx=X0+LP+44;
-    dimL1.setAttribute('x1',X0+LP+4);dimL1.setAttribute('y1',Y0);dimL1.setAttribute('x2',dx+8);dimL1.setAttribute('y2',Y0);
-    dimL2.setAttribute('x1',tx+4);dimL2.setAttribute('y1',ty);dimL2.setAttribute('x2',dx+8);dimL2.setAttribute('y2',ty);
-    const vis=dPx>14;dim.style.display=vis?'':'none';dimT.style.display=vis?'':'none';
-    dimV.setAttribute('x1',dx);dimV.setAttribute('y1',Y0);dimV.setAttribute('x2',dx);dimV.setAttribute('y2',ty);
-    dimT.setAttribute('x',dx+12);dimT.setAttribute('y',(Y0+ty)/2+5);dimT.textContent='δ';
-    // numbers
-    $('Pv').textContent=Math.round(P).toLocaleString()+' N';
-    $('dv').textContent=dTrue.toFixed(1)+' mm';
-    $('sv').textContent=Math.round(s)+' MPa';
-    $('yv').textContent=M.Sy+' MPa';
-    $('nv').textContent=P>0?(M.Sy/s).toFixed(2):'—';
-    const st=$('state');
-    if(P===0){st.textContent='No load. Pull the tip down to bend the beam.';st.className='state';}
-    else if(s>M.Sy){st.textContent=`Over the yield strength of ${M.name}. A real beam would bend permanently here; this linear model no longer applies.`;st.className='state bad';}
-    else{st.textContent=`Elastic. The beam springs back when you let go. Highest stress is at the wall, where the moment is largest.`;st.className='state';}
+    sub.setAttribute('fill',col(Ts));
+    nodes.forEach((r,i)=>{if(i<T.length){r.style.display='';r.setAttribute('fill',col(T[i]));}else r.style.display='none';});
+    outline.setAttribute('y',BASE-layer*LH);outline.setAttribute('height',layer*LH);
+    const ty0=BASE-layer*LH-(running&&!done?0:20);
+    torch.setAttribute('transform',`translate(${X0} ${BASE-layer*LH-4})`);
+    const on=running&&!done&&tl<1.2;arc.setAttribute('opacity',on?(.75+.25*Math.random()):0);wire.setAttribute('y2',on?-2:-8);
+    clock.textContent=`t = ${Math.round(tsim)} s`;
+    $('wl').textContent=`${layer} of 10`;
+    if(layer>0){const i=layer-1,d=DATA[til];
+      $('wi').textContent=layer>1?fmtT(d.ip[i]):'300 K';
+      $('wr').textContent=d.rd[i].toFixed(2)+' mm';
+      $('wt').textContent=d.t85[i]==null?'not reached':d.t85[i].toFixed(1)+' s';
+    }else{['wi','wr','wt'].forEach(id=>$(id).textContent='—');}
+    chartLive();
   }
-  function animateTo(){
-    if(anim)cancelAnimationFrame(anim);
-    let last=performance.now();
-    const step=now=>{
-      const dt=Math.min(.033,(now-last)/1000);last=now;
-      const target=solve(P).d;
-      if(RM){disp=target;vel=0;draw();return;}
-      // under-damped second-order response, wn ~ 14 rad/s, zeta 0.18
-      const wn=14,z=.18;const acc=wn*wn*(target-disp)-2*z*wn*vel;vel+=acc*dt;disp+=vel*dt;
+  function msg(){
+    const st=$('wstate');const d=DATA[til];
+    if(!layer){st.textContent='Pick a wait time and press Build the wall.';return;}
+    if(done){st.textContent=`Done. Before layer 10 the top of the wall was at ${Math.round(d.ip[9])} K with a ${til} s wait, compared with ${Math.round(DATA[30].ip[9])} K at 30 s and ${Math.round(DATA[120].ip[9])} K at 120 s. Every layer fused into the one below.`;return;}
+    if(cooling)st.textContent='Last layer down. The wall is cooling.';
+    else if(layer<=2)st.textContent='Early layers cool fast: the cold plate pulls heat out of them.';
+    else if(til===30&&layer>=7)st.textContent='The wall stays above 773 K between layers, so it never fully cools before the next pass.';
+    else st.textContent='Heat now has a longer path down to the plate, so the wall gets hotter with every layer.';
+  }
+  function tick(now){
+    const dt=Math.min(.05,(now-last)/1000);last=now;
+    if(running&&!done){
+      const rate=(cooling?TCOOL:til)/SHOW; // sim seconds per screen second
+      let n=Math.max(1,Math.round(rate*dt/DT));
+      for(let i=0;i<n;i++){step();
+        if(!cooling&&tl>=til){if(layer<10){deposit();msg();}else{cooling=1;tl=0;msg();}}
+        else if(cooling&&tl>=TCOOL){done=true;running=false;$('build').textContent='Build again';msg();break;}
+      }
       draw();
-      if(Math.abs(target-disp)>1e-3||Math.abs(vel)>1e-3)anim=requestAnimationFrame(step);else{disp=target;draw();}
-    };
-    anim=requestAnimationFrame(step);
+    }
+    if(running)raf=requestAnimationFrame(tick);else{draw();raf=null;}
   }
-  const slider=$('P');
-  slider.addEventListener('input',()=>{P=+slider.value;animateTo();});
-  document.querySelectorAll('#mats button').forEach(bn=>bn.addEventListener('click',()=>{
-    document.querySelectorAll('#mats button').forEach(x=>x.setAttribute('aria-pressed',x===bn));mat=bn.dataset.m;animateTo();}));
-  function pt(e){const r=svg.getBoundingClientRect();return (e.clientY-r.top)*(420/r.height);}
-  let startY=0,startP=0;
-  const grab=e=>{dragging=true;startY=pt(e);startP=P;e.target.setPointerCapture&&e.target.setPointerCapture(e.pointerId);e.preventDefault();};
-  handle.addEventListener('pointerdown',grab);beam.addEventListener('pointerdown',grab);beam.style.cursor='ns-resize';
-  svg.addEventListener('pointermove',e=>{if(!dragging)return;const dy=pt(e)-startY;P=Math.max(0,Math.min(10000,Math.round((startP+dy*60)/50)*50));slider.value=P;animateTo();});
-  const drop=()=>{if(!dragging)return;dragging=false;
-    // release: spring back to unloaded
-    P=0;slider.value=0;animateTo();};
-  svg.addEventListener('pointerup',drop);svg.addEventListener('pointercancel',drop);
-  draw();
+  function reset(){running=false;done=false;cooling=0;T=[];Ts=300;layer=0;tl=0;tsim=0;$('build').textContent='Build the wall';draw();msg();}
+  function instant(){ // reduced motion: compute the whole build at once
+    reset();deposit();while(true){step();if(!cooling&&tl>=til){if(layer<10)deposit();else{cooling=1;tl=0;}}else if(cooling&&tl>=TCOOL)break;}
+    done=true;$('build').textContent='Build again';draw();msg();
+  }
+  $('build').addEventListener('click',()=>{
+    if(RM){instant();return;}
+    if(running){running=false;$('build').textContent='Resume';return;}
+    if(done||!layer){reset();deposit();}
+    running=true;$('build').textContent='Pause';msg();last=performance.now();if(!raf)raf=requestAnimationFrame(tick);
+  });
+  $('wreset').addEventListener('click',()=>{if(raf)cancelAnimationFrame(raf);raf=null;reset();});
+  document.querySelectorAll('#dwell button').forEach(b=>b.addEventListener('click',()=>{
+    document.querySelectorAll('#dwell button').forEach(x=>x.setAttribute('aria-pressed',x===b));til=+b.dataset.t;chartStyle();
+    if(raf)cancelAnimationFrame(raf);raf=null;reset();
+  }));
+  chartStyle();reset();
 })();
 
 /* ---------- spring mass damper ---------- */
