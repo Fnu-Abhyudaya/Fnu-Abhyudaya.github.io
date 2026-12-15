@@ -69,8 +69,9 @@ nav{position:sticky;top:0;z-index:50;background:var(--sheet);border-bottom:1.5px
 @media (max-width:560px){.crank{display:none}}
 
 /* ---------- hero ---------- */
-.hero{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.05fr);gap:24px;align-items:center;min-height:calc(100vh - 60px);padding:56px 0 40px}
-.hero h1{font-weight:850;font-variation-settings:var(--wide);font-size:clamp(46px,7.2vw,96px);line-height:.92;letter-spacing:-.02em;margin-bottom:22px}
+.hero{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:24px;align-items:center;min-height:calc(100vh - 60px);padding:56px 0 40px}
+.hero-copy{container-type:inline-size}
+.hero h1{font-weight:850;font-variation-settings:var(--wide);font-size:min(96px,9.4cqi);line-height:.92;letter-spacing:-.02em;margin-bottom:22px}
 .hero .verbs{font-variation-settings:var(--narrow);font-weight:300;font-size:clamp(26px,3.2vw,40px);line-height:1.1;color:var(--graphite);margin-bottom:26px;letter-spacing:.01em}
 .hero p.lede{max-width:34em;font-size:18px;color:var(--ink);margin-bottom:30px}
 .btns{display:flex;gap:12px;flex-wrap:wrap}
@@ -93,8 +94,9 @@ section{padding:96px 0 40px;scroll-margin-top:60px}
 .sec-head{display:flex;align-items:baseline;gap:18px;margin-bottom:44px;border-bottom:1.5px solid var(--ink);padding-bottom:14px}
 .sec-head .callout{width:38px;height:38px;font-size:18px;border-width:1.8px;align-self:center;flex:0 0 auto}
 .sec-head h2{font-weight:800;font-variation-settings:var(--wide);font-size:clamp(30px,4vw,46px);line-height:1;letter-spacing:-.01em}
-.sec-head p{margin-left:auto;color:var(--graphite);font-size:15px;max-width:30em;text-align:right}
-@media (max-width:720px){.sec-head{flex-wrap:wrap}.sec-head p{margin-left:0;text-align:left;flex-basis:100%}}
+.sec-head{flex-wrap:wrap}
+.sec-head p{margin-left:auto;color:var(--graphite);font-size:15px;text-align:right;white-space:nowrap}
+@media (max-width:1060px){.sec-head p{margin-left:0;text-align:left;flex-basis:100%;white-space:normal}}
 
 /* ---------- skills as feature control frames ---------- */
 .fcf-list{display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
@@ -111,7 +113,7 @@ section{padding:96px 0 40px;scroll-margin-top:60px}
 @media (max-width:720px){.fcf{grid-template-columns:48px 1fr}.fcf .items{grid-column:1/-1;border-top:1.5px solid var(--ink)}.fcf .grp{border-right:none}}
 
 /* ---------- experience: rack & pinion ---------- */
-.rack-wrap{position:relative;padding-left:96px}
+.rack-wrap{position:relative;padding-left:150px}
 .rack{position:absolute;left:6px;top:0;bottom:0;width:26px}
 .rack svg{width:26px;height:100%;display:block}
 .pinion{position:absolute;left:20.8px;top:0;width:74px;height:74px;will-change:transform}
@@ -124,9 +126,9 @@ section{padding:96px 0 40px;scroll-margin-top:60px}
 .job li{position:relative;padding-left:22px;margin-bottom:8px}
 .job li::before{content:"";position:absolute;left:2px;top:.62em;width:10px;height:1.5px;background:var(--ink)}
 .award{display:inline-block;margin-top:6px;padding:6px 12px;border:1.5px solid var(--dye);color:var(--dye);font-weight:600;font-size:15px;background:var(--sheet)}
-.stop{position:absolute;left:-14px;top:12px;width:10px;height:1.5px;background:var(--ink)}
+.stop{position:absolute;left:-46px;top:12px;width:30px;height:1.5px;background:var(--ink)}
 .stop::after{content:"";position:absolute;right:-4px;top:-3.5px;width:8px;height:8px;border-radius:50%;background:var(--ink)}
-@media (max-width:720px){.rack-wrap{padding-left:104px}}
+@media (max-width:720px){.rack-wrap{padding-left:122px}.stop{left:-24px;width:12px}}
 
 /* ---------- beam bench ---------- */
 .bench{display:grid;grid-template-columns:minmax(0,1.6fr) minmax(0,1fr);gap:0;border:1.5px solid var(--ink);background:var(--sheet)}
@@ -156,6 +158,7 @@ input[type=range]{width:100%;accent-color:var(--dye)}
 .dwg .frames{flex:1;position:relative;overflow:hidden}
 .dwg .frames img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;padding:16px;opacity:0;transition:opacity .35s;cursor:zoom-in}
 .dwg .frames img.on{opacity:1}
+.dwg .frames img:not(.on){pointer-events:none}
 .dwg .ctl{display:flex;align-items:center;gap:10px;border-top:1px solid var(--rule);padding:8px 12px;font-size:14px;color:var(--graphite)}
 .dwg .ctl button{font:600 15px var(--f);width:32px;height:28px;border:1.5px solid var(--ink);background:var(--sheet);cursor:pointer;border-radius:2px;color:var(--ink)}
 .dwg .ctl button:hover{background:var(--ink);color:#fff}
@@ -241,7 +244,7 @@ footer{padding:80px 0 0}
 <div class="wrap">
 
   <header class="hero">
-    <div>
+    <div class="hero-copy">
       <h1>Abhyudaya</h1>
       <p class="verbs">Design, simulate, build.</p>
       <p class="lede">Mechanical engineering MS student at Purdue University, graduating May 2027. I work across CAD and GD&amp;T, thermal and structural simulation, and additive manufacturing, and I'm looking for full-time mechanical engineering roles.</p>
@@ -367,32 +370,32 @@ footer{padding:80px 0 0}
       <article class="dwg">
         <div class="view"><div class="frames" tabindex="0" aria-label="Images for Additive Manufacturing Prototype of a Lightweight Drone Airframe. Arrow keys change image, Enter opens it full size."><img src="assets/p1-1.jpg" alt="Drone Airframe - Final Print" class="on" loading="lazy"><img src="assets/p1-2.jpg" alt="Drone Airframe - On Print Bed" loading="lazy"><img src="assets/p1-3.jpg" alt="Drone Airframe - Bambu Lab H2D" loading="lazy"></div><div class="ctl"><button type="button" class="prev" aria-label="Previous image">‹</button><button type="button" class="next" aria-label="Next image">›</button><span class="cap">Drone Airframe - Final Print</span><span class="cnt">1 of 3</span></div></div>
         <div class="txt"><h3>Additive Manufacturing Prototype of a Lightweight Drone Airframe</h3><p>This project showcases a custom-designed, single-piece drone chassis engineered in SolidWorks and fabricated via FDM 3D printing. The design integrates a centralized payload/electronics bay with angled, wide-stance landing legs to ensure structural stability and impact distribution during landings. Print-bed orientation was optimized by printing the airframe inverted, utilizing advanced organic tree support structures inside the central enclosure to maintain clean internal overhang geometry while minimizing material waste and post-processing effort.</p></div>
-        <div class="tblock"><div class="k">Tools and methods</div><div class="v"><span>SolidWorks</span><span>FDM 3D Printing</span><span>Bambu Lab H2D</span><span>Tree Supports</span><span>DFM</span><span>Lightweight Design</span></div></div>
+        <div class="tblock"><div class="k">Tools and skills</div><div class="v"><span>SolidWorks</span><span>FDM 3D Printing</span><span>Bambu Lab H2D</span><span>Tree Supports</span><span>DFM</span><span>Lightweight Design</span></div></div>
       </article>
       <article class="dwg">
         <div class="view"><div class="frames" tabindex="0" aria-label="Images for Thermal Analysis of EV Battery Management System. Arrow keys change image, Enter opens it full size."><img src="assets/p2-1.jpg" alt="EV BTMS" class="on" loading="lazy"></div><div class="ctl"><span class="cap">EV BTMS</span></div></div>
         <div class="txt"><h3>Thermal Analysis of EV Battery Management System</h3><p>Comprehensive CFD analysis of a Battery Thermal Management System for electric vehicles. Evaluated Water-CuO nanofluid performance across a multi-stage cooler using ANSYS Fluent, running 60+ simulations to map temperature, pressure, velocity, and heat flux.</p></div>
-        <div class="tblock"><div class="k">Tools and methods</div><div class="v"><span>ANSYS Fluent</span><span>CFD</span><span>Thermal Analysis</span><span>Nanofluid</span><span>Excel</span></div></div>
+        <div class="tblock"><div class="k">Tools and skills</div><div class="v"><span>ANSYS Fluent</span><span>CFD</span><span>Thermal Analysis</span><span>Nanofluid</span><span>Excel</span></div></div>
       </article>
       <article class="dwg">
         <div class="view"><div class="frames" tabindex="0" aria-label="Images for Wire Arc Additive Manufacturing: Machine Build &amp; Thermal Simulation. Arrow keys change image, Enter opens it full size."><img src="assets/p3-1.jpg" alt="Twin Wire Arc Additive Manufacturing Machine" class="on" loading="lazy"><img src="assets/p3-2.jpg" alt="WAAM simulation - peak temperature fields and final cooling" loading="lazy"><img src="assets/p3-3.jpg" alt="WAAM simulation - temperature history of layers 1, 3, 5 and 10" loading="lazy"><img src="assets/p3-4.jpg" alt="WAAM simulation - interpass temperature for 30, 60 and 120 s interlayer times" loading="lazy"></div><div class="ctl"><button type="button" class="prev" aria-label="Previous image">‹</button><button type="button" class="next" aria-label="Next image">›</button><span class="cap">Twin Wire Arc Additive Manufacturing Machine</span><span class="cnt">1 of 4</span></div></div>
         <div class="txt"><h3>Wire Arc Additive Manufacturing: Machine Build &amp; Thermal Simulation</h3><p>A research project spanning design, fabrication, programming, and testing to achieve 3D printed metallic components. Designed in SolidWorks, fabricated via CNC machining, and programmed the MACH3 controller interface board to control deposit feeder movement. At Purdue, I followed up with a thermal simulation of the process: a 2D explicit finite volume code in Python (enthalpy method with layer-by-layer element birth) for a 10-layer ER70S-6 steel wall. It showed heat building up as the wall grows (interpass temperature rising from 369 K to 708 K), confirmed that every layer fuses into the one below, and showed that a 120 s instead of 30 s wait between layers lowers the layer-10 interpass temperature from 875 K to 599 K.</p></div>
-        <div class="tblock"><div class="k">Tools and methods</div><div class="v"><span>SolidWorks</span><span>CNC Machining</span><span>MACH3</span><span>Additive Mfg</span><span>Materials Selection</span><span>Python</span><span>Finite Volume Method</span><span>Heat Transfer</span></div></div>
+        <div class="tblock"><div class="k">Tools and skills</div><div class="v"><span>SolidWorks</span><span>CNC Machining</span><span>MACH3</span><span>Additive Mfg</span><span>Materials Selection</span><span>Python</span><span>Finite Volume Method</span><span>Heat Transfer</span></div></div>
       </article>
       <article class="dwg">
         <div class="view"><div class="frames" tabindex="0" aria-label="Images for Cooling System for Polymer Electron Membrane Fuel Cells. Arrow keys change image, Enter opens it full size."><img src="assets/p4-1.jpg" alt="Fuel Cell Cooling" class="on" loading="lazy"></div><div class="ctl"><span class="cap">Fuel Cell Cooling</span></div></div>
         <div class="txt"><h3>Cooling System for Polymer Electron Membrane Fuel Cells</h3><p>Study on PEMFC working principles and existing cooling channel designs. Designed improved cooling channels in SolidWorks, analyzed flow behavior in ANSYS Fluent, and verified simulation results against a CNC-milled physical prototype.</p></div>
-        <div class="tblock"><div class="k">Tools and methods</div><div class="v"><span>SolidWorks</span><span>ANSYS Fluent</span><span>CFD</span><span>CNC Milling</span><span>PEMFC</span></div></div>
+        <div class="tblock"><div class="k">Tools and skills</div><div class="v"><span>SolidWorks</span><span>ANSYS Fluent</span><span>CFD</span><span>CNC Milling</span><span>PEMFC</span></div></div>
       </article>
       <article class="dwg">
         <div class="view"><div class="frames" tabindex="0" aria-label="Images for Accelerometer-Controlled Bluetooth Mobile Robot. Arrow keys change image, Enter opens it full size."><img src="assets/p5-1.jpg" alt="Mobile Robotics" class="on" loading="lazy"></div><div class="ctl"><span class="cap">Mobile Robotics</span></div></div>
         <div class="txt"><h3>Accelerometer-Controlled Bluetooth Mobile Robot</h3><p>Built an Arduino Uno-based mobile robot as part of an online robotics course. Developed a custom Android app that streams real-time motion commands to the robot using the phone's built-in accelerometer — tilting the phone forward, backward, or sideways drives the robot in the corresponding direction. An HC-05 Bluetooth transceiver module mounted on the robot receives the wireless signals from the app and relays them to the Arduino, which drives the DC motors via an L298N motor driver board.</p></div>
-        <div class="tblock"><div class="k">Tools and methods</div><div class="v"><span>Arduino Uno</span><span>HC-05 Bluetooth</span><span>Android App Dev</span><span>Accelerometer</span><span>L298N Motor Driver</span><span>Wireless Control</span></div></div>
+        <div class="tblock"><div class="k">Tools and skills</div><div class="v"><span>Arduino Uno</span><span>HC-05 Bluetooth</span><span>Android App Dev</span><span>Accelerometer</span><span>L298N Motor Driver</span><span>Wireless Control</span></div></div>
       </article>
       <article class="dwg">
-        <div class="view"><div class="frames" tabindex="0" aria-label="Images for Human Factors Evaluation of an AI Audio Tool (ElevenLabs). Arrow keys change image, Enter opens it full size."><img src="assets/p6-1.jpg" alt="Evaluating ElevenLabs - title slide" class="on" loading="lazy"><img src="assets/p6-2.jpg" alt="Human factors score: 48 out of 100" loading="lazy"><img src="assets/p6-3.jpg" alt="Speech to Text results: people with Scribe beat people alone" loading="lazy"><img src="assets/p6-4.jpg" alt="Text to Speech results: clearer audio, slower first version" loading="lazy"><img src="assets/p6-5.jpg" alt="Design recommendations for ElevenLabs" loading="lazy"></div><div class="ctl"><button type="button" class="prev" aria-label="Previous image">‹</button><button type="button" class="next" aria-label="Next image">›</button><span class="cap">Evaluating ElevenLabs - title slide</span><span class="cnt">1 of 5</span></div></div>
+        <div class="view"><div class="frames" tabindex="0" aria-label="Images for Human Factors Evaluation of an AI Audio Tool (ElevenLabs). Arrow keys change image, Enter opens it full size."><img src="assets/p6-2.jpg" alt="Human factors score: 48 out of 100" class="on" loading="lazy"><img src="assets/p6-3.jpg" alt="Speech to Text results: people with Scribe beat people alone" loading="lazy"><img src="assets/p6-4.jpg" alt="Text to Speech results: clearer audio, slower first version" loading="lazy"><img src="assets/p6-5.jpg" alt="Design recommendations for ElevenLabs" loading="lazy"></div><div class="ctl"><button type="button" class="prev" aria-label="Previous image">‹</button><button type="button" class="next" aria-label="Next image">›</button><span class="cap">Human factors score: 48 out of 100</span><span class="cnt">1 of 4</span></div></div>
         <div class="txt"><h3>Human Factors Evaluation of an AI Audio Tool (ElevenLabs)</h3><p>Team project for IE 578 Applied Ergonomics at Purdue, evaluating ElevenLabs' text-to-speech and speech-to-text tools for clinical communication. We rated the interface against 13 display design principles (human factors score 48/100) and ran two tasks with and without AI. With the AI transcript, listeners' accuracy on doctor–patient visit facts rose from 62% to 91%. AI announcements were rated clearer (9.7 vs 7.5 out of 10) and revised 45% faster, but listeners caught fewer of the changes (23% vs 37%). I ran the hospital PA-speaker announcement test. The project ended with 12 design recommendations and a human–AI team structure for checking AI output before it is released.</p></div>
-        <div class="tblock"><div class="k">Tools and methods</div><div class="v"><span>Human Factors</span><span>Usability Evaluation</span><span>Task Analysis (HTA)</span><span>NASA-TLX</span><span>Human–AI Teaming</span><span>ElevenLabs</span></div></div>
+        <div class="tblock"><div class="k">Tools and skills</div><div class="v"><span>Human Factors</span><span>Usability Evaluation</span><span>Task Analysis (HTA)</span><span>NASA-TLX</span><span>Human–AI Teaming</span><span>ElevenLabs</span></div></div>
       </article>
     </div>
   </section>
@@ -405,7 +408,7 @@ footer{padding:80px 0 0}
     </div>
     <div class="courses">
       <h3>Relevant coursework</h3>
-      <div class="items"><span class="chip">Solid Mechanics</span><span class="chip">Machine Design</span><span class="chip">Advanced Manufacturing</span><span class="chip">Lean Manufacturing</span><span class="chip">Finite Element Analysis</span><span class="chip">Mechanics of Materials</span><span class="chip">Industrial Robotics</span><span class="chip">Fluid Mechanics</span><span class="chip">Mechatronics</span><span class="chip">Fracture and Fatigue</span></div>
+      <div class="items"><span class="chip">Solid Mechanics</span><span class="chip">Machine Design</span><span class="chip">Advanced Manufacturing</span><span class="chip">Lean Manufacturing</span><span class="chip">Finite Element Analysis</span><span class="chip">Mechanics of Materials</span><span class="chip">Industrial Robotics</span><span class="chip">Fluid Mechanics</span><span class="chip">Mechatronics</span><span class="chip">Fracture and Fatigue</span><span class="chip">Heat Transfer</span><span class="chip">Quality Management Systems</span></div>
     </div>
   </section>
 
@@ -441,7 +444,7 @@ footer{padding:80px 0 0}
       <div><small>Contact</small><a href="mailto:abhyudaya.manipal@gmail.com">abhyudaya.manipal@gmail.com</a></div>
       <div><small>Drawn by</small>Abhyudaya</div>
       <div><small>Revision</small>© 2026</div>
-      <div><small>Sheet</small>1 of 1</div>
+      <div aria-hidden="true"></div>
     </div>
   </div>
 </footer>
@@ -824,7 +827,13 @@ function drawGear(g,N,m,opt){
     imgs.forEach(im=>{im.addEventListener('click',()=>open(im));});
     function go(n){imgs[i].classList.remove('on');i=(n+imgs.length)%imgs.length;imgs[i].classList.add('on');if(cap)cap.textContent=imgs[i].alt;if(cnt)cnt.textContent=(i+1)+' of '+imgs.length;}
     const p=d.querySelector('.prev'),n=d.querySelector('.next');
-    if(p)p.addEventListener('click',()=>go(i-1));if(n)n.addEventListener('click',()=>go(i+1));
+    let timer=null,paused=false;
+    const start=()=>{if(RM||imgs.length<2)return;clearInterval(timer);timer=setInterval(()=>{if(!paused&&!lb.classList.contains('on'))go(i+1);},4000);};
+    if(p)p.addEventListener('click',()=>{go(i-1);start();});if(n)n.addEventListener('click',()=>{go(i+1);start();});
+    const vw=d.querySelector('.view');
+    vw.addEventListener('pointerenter',()=>paused=true);vw.addEventListener('pointerleave',()=>paused=false);
+    vw.addEventListener('focusin',()=>paused=true);vw.addEventListener('focusout',()=>paused=false);
+    start();
     const view=d.querySelector('.frames');
     view.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')go(i-1);if(e.key==='ArrowRight')go(i+1);if(e.key==='Enter')open(imgs[i]);});
   });
